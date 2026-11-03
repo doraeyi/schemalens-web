@@ -136,10 +136,26 @@ pnpm --filter schemalens-web dev:collab
    | --- | --- |
    | `AUTH_SECRET` | 隨便一串亂數，可用 `openssl rand -hex 32` 產生 |
    | `AUTH_GITHUB_ID` / `AUTH_GITHUB_SECRET` | 到 GitHub → Settings → Developer settings → OAuth Apps 建一個 App，Authorization callback URL 填 `http://localhost:5173/auth/callback/github` |
-   | `DATABASE_URL` | MySQL 連線字串，例如 `mysql://user:password@localhost:3306/schemalens` |
+   | `DATABASE_URL` | MySQL 連線字串，例如 `mysql://user:password@127.0.0.1:13306/schemalens`。走通道時只用到帳號、密碼、資料庫名稱 |
+   | `CF_ACCESS_CLIENT_ID` / `CF_ACCESS_CLIENT_SECRET` | Cloudflare Access 的 Service Token（SchemaLens 專用，名稱 `schemalens`）。兩個都有設才走通道，沒設就用 `DATABASE_URL` 直連 |
+   | `DATABASE_TUNNEL_HOST` | 通道主機，預設 `db-liam.name404.com`，通常不用設 |
    | `PUBLIC_COLLAB_WS_URL` | 本機留空即可（會用 `ws://localhost:1234`） |
 
+   > **資料庫連線**：NAS 上的 MySQL 不再直接對外，只能經 Cloudflare Access 的 TCP 通道
+   > `db-liam.name404.com` 連線，要帶 Service Token。網站本身（本機 `dev` 跟 Vercel）設好上面兩個 Token
+   > 就會自己開通道，不用另外跑程式（見 `apps/web/src/lib/server/db/cf-tunnel.ts`）。
+   > 部署後打開 `/api/ping` 可以看到連線方式跟花了幾毫秒，失敗時會寫原因（不會顯示主機名稱）。
+   > 如果錯誤是 HTTP 403、標題「Just a moment...」，那是 Cloudflare 的機器人驗證擋住了 Vercel，
+   > 要請 NAS 管理員在 WAF 設定讓 db-liam 跳過驗證，不是程式的問題。
+
 3. 建立資料表：
+
+   `drizzle-kit`（`db:push`、`db:studio`）不會自己開通道，先在另一個終端機用 `cloudflared` 把通道開在本機
+   `127.0.0.1:13306`（也就是 `DATABASE_URL` 裡填的位址），再執行 `db:push`：
+
+   ```sh
+   cloudflared access tcp --hostname db-liam.name404.com --url 127.0.0.1:13306 --service-token-id <CF_ACCESS_CLIENT_ID> --service-token-secret <CF_ACCESS_CLIENT_SECRET>
+   ```
 
    ```sh
    pnpm --filter schemalens-web db:push
