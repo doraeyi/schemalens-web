@@ -299,8 +299,12 @@
 		.sl-toolbar {
 			flex-wrap: wrap;
 		}
+		/* 設定區至少要放得下一整排「顯示」膠囊（英文最長約 380px）。原本 flex-basis 是 0，
+		   側欄展開的 1024px 筆電上會被擠到 185px，那排膠囊就從右邊超出畫面被切掉；
+		   給它一個基準寬度，空間不夠時整塊換到搜尋框下一行，而不是硬擠在同一行。 */
 		.sl-toolbar-options {
 			flex-wrap: wrap;
+			flex-basis: 24rem;
 		}
 	}
 </style>
