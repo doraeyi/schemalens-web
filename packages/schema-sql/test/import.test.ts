@@ -40,6 +40,16 @@ describe("splitSqlStatements", () => {
   it("does not mistake $1 parameters for a dollar quote", () => {
     expect(splitSqlStatements("SELECT $1; SELECT $2;")).toHaveLength(2);
   });
+
+  it("splits on SQL Server GO lines only when asked, and drops them", () => {
+    const sql = "CREATE TABLE a (id int)\nGO\nCREATE TABLE b (\n  go int,\n  note varchar(9) DEFAULT 'x\nGO\n'\n)\n  go 2 -- twice\n";
+    const parts = splitSqlStatements(sql, { goBatchSeparator: true }).map((s) => s.text.trim());
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toBe("CREATE TABLE a (id int)");
+    expect(parts[1]).toContain("go int,");
+    expect(parts[1]).toContain("'x\nGO\n'");
+    expect(splitSqlStatements(sql)).toHaveLength(1);
+  });
 });
 
 describe("parseSql", () => {
@@ -73,6 +83,25 @@ describe("parseSql", () => {
 
     const mysql = await parseSql(DDL, "mysql");
     expect(mysql.schema.tables[0]!.schema).toBe("dbo");
+  });
+
+  it("reads SQL Server scripts that separate batches with GO (SSMS Generate Scripts)", async () => {
+    const sql = [
+      "SET ANSI_NULLS ON",
+      "GO",
+      "CREATE TABLE [dbo].[Users](",
+      "\t[Id] [int] IDENTITY(1,1) NOT NULL,",
+      "\t[Name] [nvarchar](50) NULL,",
+      " CONSTRAINT [PK_Users] PRIMARY KEY CLUSTERED ([Id] ASC)",
+      ") ON [PRIMARY]",
+      "GO",
+      "CREATE TABLE [dbo].[Posts] ([Id] INT NOT NULL PRIMARY KEY, [UserId] INT NULL)",
+      "GO",
+    ].join("\r\n");
+    const { schema, diagnostics } = await parseSql(sql, "mssql");
+    expect(schema.tables.map((t) => t.id)).toEqual(["dbo.Users", "dbo.Posts"]);
+    expect(schema.tables[0]!.columns.find((c) => c.name === "Id")).toMatchObject({ primaryKey: true });
+    expect(diagnostics.some((d) => d.message.includes("沒有 CREATE TABLE"))).toBe(false);
   });
 
   it("never marks a primary key column as nullable", async () => {
