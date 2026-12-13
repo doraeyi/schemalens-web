@@ -2,6 +2,7 @@ import type { SourceLocation } from '@schemalens/schema-core';
 import type { SqlDialectId } from './types';
 import type { SqlParseIssue } from './types';
 import { splitSqlStatements } from './statementSplitter';
+import { extractTsqlForeignKeys } from './tsqlForeignKeys';
 
 const DATABASE_OPTION: Record<SqlDialectId, string> = {
 	mysql: 'MySQL',
@@ -61,9 +62,16 @@ export async function astifySql(source: string, dialectId: SqlDialectId): Promis
 	const errors: SqlParseIssue[] = [];
 
 	for (const statement of statements) {
+		// T-SQL 的外鍵 parser 解析不了，先自己處理（見 tsqlForeignKeys.ts）。
+		const tsql = dialectId === 'mssql' ? extractTsqlForeignKeys(statement.text) : { kind: 'unchanged' as const };
+		if (tsql.kind === 'handled') {
+			nodes.push(...tsql.nodes);
+			continue;
+		}
 		try {
-			const result = parser.astify(statement.text, { database });
+			const result = parser.astify(tsql.kind === 'createTable' ? tsql.text : statement.text, { database });
 			const asArray = Array.isArray(result) ? result : [result];
+			if (tsql.kind === 'createTable') asArray.forEach(tsql.attach);
 			nodes.push(...asArray);
 		} catch (e) {
 			const err = e as RawParseError;

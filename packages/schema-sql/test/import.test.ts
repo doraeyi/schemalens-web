@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseSql } from "@schemalens/schema-sql/import";
+import { renderSchemaAsSql } from "@schemalens/schema-sql/export";
 import { splitSqlStatements } from "../src/import/statementSplitter";
 
 const DDL = `
@@ -102,6 +103,54 @@ describe("parseSql", () => {
     expect(schema.tables.map((t) => t.id)).toEqual(["dbo.Users", "dbo.Posts"]);
     expect(schema.tables[0]!.columns.find((c) => c.name === "Id")).toMatchObject({ primaryKey: true });
     expect(diagnostics.some((d) => d.message.includes("沒有 CREATE TABLE"))).toBe(false);
+  });
+
+  it("reads SQL Server foreign keys the parser itself cannot (ALTER TABLE, table-level, column-level)", async () => {
+    const sql = [
+      "CREATE TABLE [dbo].[Users] ([Id] INT NOT NULL PRIMARY KEY, [Name] NVARCHAR(50) NULL)",
+      "GO",
+      "CREATE TABLE [dbo].[Teams] ([Id] INT NOT NULL PRIMARY KEY)",
+      "GO",
+      "CREATE TABLE [dbo].[Posts] (",
+      "  [Id] INT NOT NULL PRIMARY KEY,",
+      "  [AuthorId] INT NULL CONSTRAINT [FK_Posts_Author] FOREIGN KEY REFERENCES [dbo].[Users] ([Id]) ON DELETE CASCADE,",
+      "  [EditorId] INT NULL REFERENCES Users(Id),",
+      "  [TeamId] INT NULL,",
+      "  [Note] NVARCHAR(20) DEFAULT 'a, b (c)',",
+      "  CONSTRAINT [FK_Posts_Team] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams] ([Id]) ON UPDATE NO ACTION",
+      ")",
+      "GO",
+      "CREATE TABLE [dbo].[Members] ([UserId] INT NOT NULL, [TeamId] INT NOT NULL)",
+      "GO",
+      "ALTER TABLE [dbo].[Members]  WITH CHECK ADD  CONSTRAINT [FK_Members_Users] FOREIGN KEY([UserId])",
+      "REFERENCES [dbo].[Users] ([Id])",
+      "GO",
+      "ALTER TABLE [dbo].[Members] CHECK CONSTRAINT [FK_Members_Users]",
+      "GO",
+      "ALTER TABLE Members ADD FOREIGN KEY (TeamId) REFERENCES Teams (Id);",
+    ].join("\r\n");
+    const { schema, diagnostics } = await parseSql(sql, "mssql");
+    expect(schema.tables.map((t) => t.name)).toEqual(["Users", "Teams", "Posts", "Members"]);
+    expect(schema.tables[2]!.columns.map((c) => c.name)).toEqual(["Id", "AuthorId", "EditorId", "TeamId", "Note"]);
+    expect(
+      schema.relations.map((r) => `${r.sourceTable}.${r.sourceColumns.join()} -> ${r.targetTable}.${r.targetColumns.join()}`),
+    ).toEqual([
+      "dbo.Posts.AuthorId -> dbo.Users.Id",
+      "dbo.Posts.EditorId -> dbo.Users.Id",
+      "dbo.Posts.TeamId -> dbo.Teams.Id",
+      "dbo.Members.UserId -> dbo.Users.Id",
+      "dbo.Members.TeamId -> dbo.Teams.Id",
+    ]);
+    expect(schema.relations.map((r) => r.name)).toContain("FK_Members_Users");
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("keeps relations when our own SQL Server export is imported again", async () => {
+    const original = (await parseSql(DDL, "postgresql")).schema;
+    const { schema, diagnostics } = await parseSql(renderSchemaAsSql(original, "mssql"), "mssql");
+    expect(schema.tables).toHaveLength(2);
+    expect(schema.relations).toHaveLength(1);
+    expect(diagnostics).toEqual([]);
   });
 
   it("never marks a primary key column as nullable", async () => {
