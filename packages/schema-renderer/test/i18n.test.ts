@@ -56,3 +56,19 @@ describe("stringsFor", () => {
     expect(stringsFor(undefined)).toBe(RENDERER_STRINGS[DEFAULT_LOCALE]);
   });
 });
+
+describe("英文數量的單複數", () => {
+  const en = RENDERER_STRINGS.en;
+
+  it("只有一個時用單數", () => {
+    expect(en.metrics(1, 1, 3)).toBe("1 table · 1 relation · 3ms");
+    expect(en.compactZoneTitle("billing", 1)).toBe("billing (1 table)");
+    expect(en.moreColumns(1)).toBe("+1 more column");
+  });
+
+  it("零個或多個時用複數", () => {
+    expect(en.metrics(0, 2, 3)).toBe("0 tables · 2 relations · 3ms");
+    expect(en.compactZoneTitle("billing", 4)).toBe("billing (4 tables)");
+    expect(en.moreColumns(5)).toBe("+5 more columns");
+  });
+});
