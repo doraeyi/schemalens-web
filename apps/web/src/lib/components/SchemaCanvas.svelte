@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { SchemaRenderer, type InteractionMode } from '@schemalens/schema-renderer';
 	import type { SchemaDiagnostic, TableId } from '@schemalens/schema-core';
+	import { currentLocale } from '$lib/i18n/current';
 
 	interface Props {
 		mode: InteractionMode;
@@ -43,7 +44,8 @@
 	onMount(() => {
 		if (!host) return;
 		const renderer = new SchemaRenderer(host, {
-			locale: 'zh-hant',
+			// 跟著網站語言：切換語言會整頁重新載入（見 app/+page.svelte 的 handleToggleLanguage），建立時給對就夠了。
+			locale: currentLocale(),
 			events: {
 				tableSelected: () => onViewStateChanged?.(),
 				columnSelected: (target) => onColumnSelected?.(target),
