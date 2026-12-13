@@ -4,6 +4,17 @@ export interface SplitStatement {
 	startLine: number;
 }
 
+export interface SplitOptions {
+	/**
+	 * SQL Server 的 `GO`：單獨一行的 GO 是批次分隔（SSMS「產生指令碼」一定會加），本身不是 SQL，
+	 * 要當成敘述的邊界並丟掉——不然沒有分號的整份腳本會黏成一條，整份解析失敗。
+	 */
+	goBatchSeparator?: boolean;
+}
+
+/** 單獨一行的 GO（可帶重複次數或行尾註解）；只在行首檢查，字串和註解裡的不算（掃描器已整段跳過）。 */
+const GO_LINE = /^[ \t]*go(?:[ \t]+\d+)?[ \t]*(?:--[^\n]*)?(?=\r?\n|$)/i;
+
 /**
  * node-sql-parser 對一整段文字裡任何一處解析失敗，會讓整段全部失敗
  * （不是「這條敘述跳過、其餘照常」），所以匯入這邊自己先把原始 SQL 切成
@@ -15,7 +26,7 @@ export interface SplitStatement {
  * 不是完整的 SQL 詞法分析器——目標是「能正確切開常見的人手寫 DDL」，
  * 不保證能處理每一種極端寫法。
  */
-export function splitSqlStatements(source: string): SplitStatement[] {
+export function splitSqlStatements(source: string, options: SplitOptions = {}): SplitStatement[] {
 	const statements: SplitStatement[] = [];
 	const n = source.length;
 	let current = '';
@@ -33,6 +44,18 @@ export function splitSqlStatements(source: string): SplitStatement[] {
 
 	while (i < n) {
 		const ch = source[i];
+
+		// 跟 SQL Server 自己一樣，GO 一定結束批次：括號沒配好的那條敘述也到此為止，不會連累後面。
+		if (options.goBatchSeparator && (i === 0 || source[i - 1] === '\n')) {
+			const go = GO_LINE.exec(source.slice(i, i + 256));
+			if (go) {
+				flush();
+				depth = 0;
+				i += go[0].length;
+				currentStart = i;
+				continue;
+			}
+		}
 
 		if (ch === '-' && source[i + 1] === '-') {
 			const end = source.indexOf('\n', i);
