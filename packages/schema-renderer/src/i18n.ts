@@ -130,7 +130,7 @@ const en: RendererStrings = {
   compareBanner: (base, next, added, removed, changed) =>
     `Comparing ${base} → ${next} · +${added} / -${removed} / ~${changed} tables`,
   exitCompare: "Exit compare",
-  compactZoneTitle: (group, count) => `${group} (${count} tables)`,
+  compactZoneTitle: (group, count) => `${group} (${count} ${count === 1 ? "table" : "tables"})`,
   viewModeGroup: "View",
   displayGroup: "Display",
   displayZones: "Zones",
@@ -139,11 +139,11 @@ const en: RendererStrings = {
   resetLayout: "Reset Layout",
   resultTable: "TABLE",
   resultColumn: "COLUMN",
-  moreColumns: (count) => `+${count} more columns`,
+  moreColumns: (count) => `+${count} more ${count === 1 ? "column" : "columns"}`,
   diagnosticsTitle: (count) =>
     `${count} schema ${count === 1 ? "issue" : "issues"} — showing the parts that could be parsed`,
   metrics: (tables, relations, ms) =>
-    `${tables} tables · ${relations} relations · ${ms}ms`,
+    `${tables} ${tables === 1 ? "table" : "tables"} · ${relations} ${relations === 1 ? "relation" : "relations"} · ${ms}ms`,
   emptySchema: "No tables to display",
 };
 
