@@ -12,6 +12,8 @@ export interface DocsCopy {
 	navTitle: string;
 	themeToggle: string;
 	openApp: string;
+	/** 手機寬度的導覽列放不下完整的 openApp，改用這個短的。 */
+	openAppShort: string;
 	otherLang: string;
 	tocLabel: string;
 	tocHeading: string;
@@ -65,6 +67,7 @@ export const DOCS_COPY: Record<Locale, DocsCopy> = {
 		navTitle: '文件',
 		themeToggle: '切換深色／淺色',
 		openApp: '打開工作區',
+		openAppShort: '工作區',
 		otherLang: 'English',
 		tocLabel: '本頁目錄',
 		tocHeading: '本頁',
@@ -236,6 +239,7 @@ relation FK_OrderLines_Orders {
 		navTitle: 'Docs',
 		themeToggle: 'Toggle dark / light',
 		openApp: 'Open the workspace',
+		openAppShort: 'Open app',
 		otherLang: '中文',
 		tocLabel: 'On this page',
 		tocHeading: 'On this page',
