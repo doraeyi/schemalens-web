@@ -4,6 +4,15 @@ export interface SplitStatement {
 	startLine: number;
 }
 
+export interface SplitOptions {
+	/**
+	 * MySQL 自己的詞法：字串裡用反斜線跳脫引號（`'user\'s name'`，mysqldump 一定這樣寫），
+	 * 還有 `#` 開頭到行尾的註解。不認的話，`\'` 會讓掃描器以為字串提早結束、後面整份黏成一條，
+	 * 註解裡的分號也會把敘述切斷——任何一條解析失敗就連累整份裡的其他表。
+	 */
+	mysqlSyntax?: boolean;
+}
+
 /**
  * node-sql-parser 對一整段文字裡任何一處解析失敗，會讓整段全部失敗
  * （不是「這條敘述跳過、其餘照常」），所以匯入這邊自己先把原始 SQL 切成
@@ -15,7 +24,7 @@ export interface SplitStatement {
  * 不是完整的 SQL 詞法分析器——目標是「能正確切開常見的人手寫 DDL」，
  * 不保證能處理每一種極端寫法。
  */
-export function splitSqlStatements(source: string): SplitStatement[] {
+export function splitSqlStatements(source: string, options: SplitOptions = {}): SplitStatement[] {
 	const statements: SplitStatement[] = [];
 	const n = source.length;
 	let current = '';
@@ -34,7 +43,7 @@ export function splitSqlStatements(source: string): SplitStatement[] {
 	while (i < n) {
 		const ch = source[i];
 
-		if (ch === '-' && source[i + 1] === '-') {
+		if ((ch === '-' && source[i + 1] === '-') || (ch === '#' && options.mysqlSyntax)) {
 			const end = source.indexOf('\n', i);
 			const stop = end === -1 ? n : end;
 			current += source.slice(i, stop);
@@ -52,6 +61,11 @@ export function splitSqlStatements(source: string): SplitStatement[] {
 			const quote = ch;
 			let j = i + 1;
 			while (j < n) {
+				// 反斜線跟後面那個字元算一組（`\'`、`\\`）；反引號識別字裡沒有反斜線跳脫。
+				if (source[j] === '\\' && options.mysqlSyntax && quote !== '`') {
+					j += 2;
+					continue;
+				}
 				if (source[j] === quote) {
 					if (source[j + 1] === quote) {
 						j += 2;

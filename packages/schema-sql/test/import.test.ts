@@ -40,6 +40,16 @@ describe("splitSqlStatements", () => {
   it("does not mistake $1 parameters for a dollar quote", () => {
     expect(splitSqlStatements("SELECT $1; SELECT $2;")).toHaveLength(2);
   });
+
+  it("understands MySQL backslash escapes and # comments only when asked", () => {
+    const sql = "# Host: localhost; Database: shop\nCREATE TABLE a (n text COMMENT 'it\\'s; ok', p text DEFAULT 'C:\\\\');\nCREATE TABLE b (id int);";
+    const mysql = splitSqlStatements(sql, { mysqlSyntax: true }).map((s) => s.text.trim());
+    expect(mysql).toHaveLength(2);
+    expect(mysql[0]).toMatch(/^# Host: localhost; Database: shop\nCREATE TABLE a .*'C:\\\\'\);$/);
+    expect(mysql[1]).toBe("CREATE TABLE b (id int);");
+    // 其他方言反斜線不是跳脫字元：'C:\' 就是一個完整的字串。
+    expect(splitSqlStatements("SELECT 'C:\\'; SELECT 1;")).toHaveLength(2);
+  });
 });
 
 describe("parseSql", () => {
@@ -56,6 +66,30 @@ describe("parseSql", () => {
     );
     expect(schema.tables.map((t) => t.name)).toEqual(["res_type"]);
     expect(diagnostics.some((d) => d.message.includes("沒有 CREATE TABLE"))).toBe(false);
+  });
+
+  it("keeps every table of a mysqldump-style script when one statement fails", async () => {
+    const dump = [
+      "-- MySQL dump 10.13; Host: localhost",
+      "# Database: shop; charset utf8mb4",
+      "CREATE TABLE `users` (",
+      "  `id` int NOT NULL AUTO_INCREMENT,",
+      "  `name` varchar(100) NOT NULL COMMENT 'user\\'s display name',",
+      "  PRIMARY KEY (`id`)",
+      ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;",
+      "CREATE TABLE `orders` (",
+      "  `id` int NOT NULL,",
+      "  `user_id` int NOT NULL,",
+      "  CONSTRAINT `fk_u` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)",
+      ") ENGINE=InnoDB;",
+      // 目前的 parser 不支援 PARTITION BY：只有這一條該變成提示，不能連累前後的表。
+      "CREATE TABLE `logs` (`id` int NOT NULL) PARTITION BY HASH(`id`) PARTITIONS 4;",
+      "CREATE TABLE `tags` (`id` int NOT NULL);",
+    ].join("\n");
+    const { schema, diagnostics } = await parseSql(dump, "mysql");
+    expect(schema.tables.map((t) => t.name)).toEqual(["users", "orders", "tags"]);
+    expect(schema.relations).toHaveLength(1);
+    expect(diagnostics.filter((d) => d.location)).toHaveLength(1);
   });
 
   it("turns column-level REFERENCES into relations", async () => {

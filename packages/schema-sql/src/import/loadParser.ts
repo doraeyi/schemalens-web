@@ -55,7 +55,7 @@ export interface AstifyResult {
 export async function astifySql(source: string, dialectId: SqlDialectId): Promise<AstifyResult> {
 	const parser = await loadDialectParser(dialectId);
 	const database = DATABASE_OPTION[dialectId];
-	const statements = splitSqlStatements(source);
+	const statements = splitSqlStatements(source, { mysqlSyntax: dialectId === 'mysql' });
 
 	const nodes: unknown[] = [];
 	const errors: SqlParseIssue[] = [];
