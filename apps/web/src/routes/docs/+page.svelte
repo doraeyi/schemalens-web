@@ -92,12 +92,12 @@
 <div class="sl-docs">
 	<nav class="sl-docs-nav">
 		<div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-			<div class="flex items-center gap-3">
-				<a href={homeHref} aria-label={c.homeLabel}><Logo size={28} /></a>
+			<div class="flex min-w-0 items-center gap-3">
+				<a href={homeHref} aria-label={c.homeLabel} class="sl-docs-home flex-none"><Logo size={28} /></a>
 				<span class="text-[var(--sl-border)]" aria-hidden="true">/</span>
-				<span class="text-sm font-semibold whitespace-nowrap">{c.navTitle}</span>
+				<span class="truncate text-sm font-semibold whitespace-nowrap">{c.navTitle}</span>
 			</div>
-			<div class="flex items-center gap-2">
+			<div class="flex flex-none items-center gap-2">
 				<a
 					href={switchLocaleHref(locale === 'en' ? 'zh-hant' : 'en')}
 					class="px-2 text-sm whitespace-nowrap text-muted hover:text-fg"
@@ -107,7 +107,9 @@
 				<button class="sl-icon-btn rounded-full border border-border text-muted" onclick={handleToggleTheme} aria-label={c.themeToggle} title={c.themeToggle}>
 					{#if theme === 'dark'}<Sun size={15} />{:else}<Moon size={15} />{/if}
 				</button>
-				<a href="/app" class="sl-button sl-button-primary">{c.openApp} <ArrowRight size={14} /></a>
+				<a href="/app" class="sl-button sl-button-primary"
+					><span class="max-sm:hidden">{c.openApp}</span><span class="sm:hidden">{c.openAppShort}</span> <ArrowRight size={14} /></a
+				>
 			</div>
 		</div>
 	</nav>
@@ -229,6 +231,12 @@
 		border-bottom: 1px solid var(--sl-border);
 		background: color-mix(in oklab, var(--sl-page-bg) 85%, transparent);
 		backdrop-filter: blur(12px);
+	}
+	/* 手機寬度放不下「標誌＋字標＋/ 文件＋語言＋主題＋打開工作區」，字標先收起來，只留圖示。 */
+	@media (max-width: 639px) {
+		.sl-docs-home :global(.sl-logo-word) {
+			display: none;
+		}
 	}
 	.sl-mobile-toc {
 		position: sticky;
